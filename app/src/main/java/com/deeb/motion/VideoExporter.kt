@@ -14,6 +14,7 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.view.Surface
 import java.io.IOException
+import kotlin.math.min
 
 /**
  * Renders a still slide to an H.264 MP4 using an encoder input Surface.
