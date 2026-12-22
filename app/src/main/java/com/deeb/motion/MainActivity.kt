@@ -61,15 +61,6 @@ fun DeebMotionApp() {
         }
     }
     val transition = rememberInfiniteTransition(label = "cinematicPreview")
-    val zoom by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.055f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = (duration * 500).toInt().coerceAtLeast(1500), easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "slowZoom"
-    )
     val fade by transition.animateFloat(
         initialValue = 0.94f,
         targetValue = 1f,
@@ -105,8 +96,6 @@ fun DeebMotionApp() {
                                 painter = rememberAsyncImagePainter(imageUri),
                                 contentDescription = "السلايد الأصلي",
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    scaleX = if (previewRunning && cinematic) zoom else 1f
-                                    scaleY = if (previewRunning && cinematic) zoom else 1f
                                     alpha = if (previewRunning && cinematic) fade else 1f
                                 },
                                 contentScale = ContentScale.Fit
