@@ -75,11 +75,8 @@ fun DeebMotionApp() {
             exporting = true
             exportProgress = 0
             status = "جارٍ إنشاء ملف MP4..."
-            val dimensions = when (aspect) {
-                "أفقي 16:9" -> 1920 to 1080
-                "مربع 1:1" -> 1080 to 1080
-                else -> 1080 to 1920
-            }
+            val preset = VideoGeometry.preset(aspect)
+            val dimensions = preset.width to preset.height
             exportExecutor.execute {
                 try {
                     VideoExporter.export(context, source, destination, dimensions.first, dimensions.second, duration.toInt()) { value ->
