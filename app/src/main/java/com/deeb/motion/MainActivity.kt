@@ -6,6 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -17,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -44,23 +51,84 @@ fun DeebMotionApp() {
     var typing by remember { mutableStateOf(true) }
     var cinematic by remember { mutableStateOf(true) }
     var goldShine by remember { mutableStateOf(true) }
+    var previewRunning by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("ارفع سلايد للبدء") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) { imageUri = uri; status = "تم تحميل السلايد — التصميم الأصلي محفوظ في المعاينة" }
+        if (uri != null) {
+            imageUri = uri
+            previewRunning = false
+            status = "تم تحميل السلايد. المعاينة تعرض التصميم كاملًا دون قص."
+        }
     }
+    val transition = rememberInfiniteTransition(label = "cinematicPreview")
+    val zoom by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.055f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = (duration * 500).toInt().coerceAtLeast(1500), easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "slowZoom"
+    )
+    val fade by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "softFade"
+    )
+
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Gold, background = Cream, surface = Color.White)) {
-        Scaffold(topBar = { CenterAlignedTopAppBar(title = { Text("DEEB MOTION", fontWeight = FontWeight.Black, color = Navy) }, colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Cream)) }, containerColor = Cream) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Scaffold(
+            topBar = {
+                CenterAlignedTopAppBar(
+                    title = { Text("DEEB MOTION", fontWeight = FontWeight.Black, color = Navy) },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Cream)
+                )
+            },
+            containerColor = Cream
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 Text("حوّل السلايد الثابت إلى فيديو متحرك", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                    Box(Modifier.fillMaxWidth().height(330.dp).padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDE5D5)), contentAlignment = Alignment.Center) {
-                        if (imageUri != null) Image(painter = rememberAsyncImagePainter(imageUri), contentDescription = "السلايد الأصلي", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                        else Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("＋", fontSize = 48.sp, color = Gold); Text("ارفع صورة السلايد", color = Navy, fontWeight = FontWeight.Bold); Text("لن يتم قص الصورة أو تغيير نسبها", color = Color.DarkGray, fontSize = 12.sp) }
+                    Box(
+                        Modifier.fillMaxWidth().height(330.dp).padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDE5D5)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (imageUri != null) {
+                            Image(
+                                painter = rememberAsyncImagePainter(imageUri),
+                                contentDescription = "السلايد الأصلي",
+                                modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    scaleX = if (previewRunning && cinematic) zoom else 1f
+                                    scaleY = if (previewRunning && cinematic) zoom else 1f
+                                    alpha = if (previewRunning && cinematic) fade else 1f
+                                },
+                                contentScale = ContentScale.Fit
+                            )
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("＋", fontSize = 48.sp, color = Gold)
+                                Text("ارفع صورة السلايد", color = Navy, fontWeight = FontWeight.Bold)
+                                Text("لن يتم قص الصورة أو تغيير نسبها", color = Color.DarkGray, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
-                Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (imageUri == null) "اختيار سلايد من الهاتف" else "تغيير السلايد") }
+                Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (imageUri == null) "اختيار سلايد من الهاتف" else "تغيير السلايد")
+                }
                 SectionTitle("مقاس الفيديو")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("عمودي 9:16", "أفقي 16:9", "مربع 1:1").forEach { option -> FilterChip(selected = aspect == option, onClick = { aspect = option }, label = { Text(option) }) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("عمودي 9:16", "أفقي 16:9", "مربع 1:1").forEach { option ->
+                        FilterChip(selected = aspect == option, onClick = { aspect = option }, label = { Text(option) })
+                    }
+                }
                 SectionTitle("التأثيرات")
                 SettingSwitch("كتابة النص تدريجيًا من اليمين لليسار", typing) { typing = it }
                 SettingSwitch("حركة سينمائية هادئة للصورة", cinematic) { cinematic = it }
@@ -68,15 +136,36 @@ fun DeebMotionApp() {
                 SectionTitle("مدة الفيديو")
                 Text("${duration.toInt()} ثوانٍ", color = Navy, fontWeight = FontWeight.Bold)
                 Slider(value = duration, onValueChange = { duration = it }, valueRange = 4f..30f)
-                OutlinedButton(onClick = { status = "واجهة إعداد المشروع جاهزة. محرك الحركة وتصدير MP4 لم يُنفذا بعد." }, modifier = Modifier.fillMaxWidth(), enabled = imageUri != null) { Text("إنشاء معاينة الحركة") }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEFC8))) { Text(status, modifier = Modifier.padding(14.dp), color = Navy) }
-                Text("نسخة تأسيسية 0.1.0 — المعاينة تحفظ الصورة كاملة باستخدام Fit. محرك الحركة وتصدير MP4 سيضافان في المراحل التالية.", color = Color.DarkGray, fontSize = 12.sp)
+                OutlinedButton(
+                    onClick = {
+                        previewRunning = !previewRunning
+                        status = if (previewRunning) "معاينة تقريب سينمائي هادئ قيد التشغيل. هذه معاينة داخل التطبيق وليست ملف فيديو مُصدّرًا." else "تم إيقاف المعاينة."
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = imageUri != null
+                ) { Text(if (previewRunning) "إيقاف معاينة الحركة" else "تشغيل معاينة الحركة") }
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEFC8))) {
+                    Text(status, modifier = Modifier.padding(14.dp), color = Navy)
+                }
+                Text(
+                    "مرحلة التطوير الحالية: معاينة تقريب سينمائي حي. لم يكتمل بعد فصل العناصر والنص العربي أو تصدير MP4.",
+                    color = Color.DarkGray,
+                    fontSize = 12.sp
+                )
             }
         }
     }
 }
 
-@Composable private fun SectionTitle(text: String) { Text(text, color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-@Composable private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = Navy, fontSize = 14.sp); Switch(checked = checked, onCheckedChange = onChange) }
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Navy, fontSize = 14.sp)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }
