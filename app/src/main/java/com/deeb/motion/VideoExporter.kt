@@ -14,7 +14,6 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.view.Surface
 import java.io.IOException
-import kotlin.math.min
 
 /**
  * Renders a still slide to an H.264 MP4 using an encoder input Surface.
@@ -163,12 +162,8 @@ object VideoExporter {
     }
 
     private fun fitRect(sourceWidth: Int, sourceHeight: Int, outputWidth: Int, outputHeight: Int): RectF {
-        val scale = min(outputWidth.toFloat() / sourceWidth, outputHeight.toFloat() / sourceHeight)
-        val w = sourceWidth * scale
-        val h = sourceHeight * scale
-        val left = (outputWidth - w) / 2f
-        val top = (outputHeight - h) / 2f
-        return RectF(left, top, left + w, top + h)
+        val fitted = VideoGeometry.fitRect(sourceWidth, sourceHeight, outputWidth, outputHeight)
+        return RectF(fitted.left, fitted.top, fitted.right, fitted.bottom)
     }
 
     private fun bitrateFor(width: Int, height: Int): Int =
