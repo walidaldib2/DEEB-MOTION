@@ -33,9 +33,7 @@ object VideoExporter {
         require(width > 0 && height > 0 && width % 2 == 0 && height % 2 == 0)
         require(durationSeconds in 4..30)
 
-        val bitmap = context.contentResolver.openInputStream(source)?.use {
-            BitmapFactory.decodeStream(it)
-        } ?: throw IOException("تعذر قراءة صورة السلايد")
+        val bitmap = decodeSlide(context, source)
 
         var encoder: MediaCodec? = null
         var inputSurface: Surface? = null
@@ -85,10 +83,11 @@ object VideoExporter {
             }
 
             encoder.signalEndOfInputStream()
-            drainEncoder(encoder, bufferInfo, muxer, { index ->
+            val reachedEndOfStream = drainEncoder(encoder, bufferInfo, muxer, { index ->
                 trackIndex = index
                 muxerStarted = true
             }, { muxerStarted }, { trackIndex }, true)
+            if (!reachedEndOfStream) throw IOException("انتهت مهلة انتظار اكتمال ترميز الفيديو")
             if (!muxerStarted || trackIndex < 0) throw IOException("لم ينتج مشفر الفيديو مسارًا صالحًا")
             onProgress(100)
         } finally {
@@ -110,12 +109,13 @@ object VideoExporter {
         isMuxerStarted: () -> Boolean,
         outputTrackIndex: () -> Int,
         endOfStream: Boolean
-    ) {
+    ): Boolean {
         var idleCount = 0
         while (true) {
-            when (val index = encoder.dequeueOutputBuffer(info, if (endOfStream) 10_000 else 0)) {
+            when (val index = encoder.dequeueOutputBuffer(info, if (endOfStream) 1_000 else 0)) {
                 MediaCodec.INFO_TRY_AGAIN_LATER -> {
-                    if (!endOfStream || ++idleCount > 10) return
+                    if (!endOfStream) return false
+                    if (++idleCount > 300) return false
                 }
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     if (isMuxerStarted()) throw IOException("تغير تنسيق المشفر أكثر من مرة")
@@ -135,10 +135,31 @@ object VideoExporter {
                     }
                     val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     encoder.releaseOutputBuffer(index, false)
-                    if (eos) return
+                    if (eos) return true
                 }
             }
         }
+    }
+
+    private fun decodeSlide(context: Context, source: Uri): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(source)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: throw IOException("تعذر قراءة صورة السلايد")
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IOException("ملف الصورة غير صالح أو غير مدعوم")
+        }
+        // Retain detail for 4K output while limiting memory use for very large source images.
+        var sampleSize = 1
+        while (bounds.outWidth / (sampleSize * 2) >= 4096 ||
+            bounds.outHeight / (sampleSize * 2) >= 4096
+        ) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return context.contentResolver.openInputStream(source)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: throw IOException("تعذر فك ترميز صورة السلايد")
     }
 
     private fun fitRect(sourceWidth: Int, sourceHeight: Int, outputWidth: Int, outputHeight: Int): RectF {
