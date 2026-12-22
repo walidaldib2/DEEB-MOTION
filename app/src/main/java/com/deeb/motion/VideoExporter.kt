@@ -1,0 +1,149 @@
+package com.deeb.motion
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.net.Uri
+import android.view.Surface
+import java.io.IOException
+import kotlin.math.min
+
+/**
+ * Renders a still slide to an H.264 MP4 using an encoder input Surface.
+ * The source is always fitted inside the output frame; it is never stretched or cropped.
+ */
+object VideoExporter {
+    fun export(
+        context: Context,
+        source: Uri,
+        destination: Uri,
+        width: Int,
+        height: Int,
+        durationSeconds: Int,
+        onProgress: (Int) -> Unit
+    ) {
+        require(width > 0 && height > 0 && width % 2 == 0 && height % 2 == 0)
+        require(durationSeconds in 4..30)
+
+        val bitmap = context.contentResolver.openInputStream(source)?.use {
+            BitmapFactory.decodeStream(it)
+        } ?: throw IOException("تعذر قراءة صورة السلايد")
+
+        var encoder: MediaCodec? = null
+        var inputSurface: Surface? = null
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        var trackIndex = -1
+        var frameIndex = 0
+        val frameRate = 30
+        val totalFrames = durationSeconds * frameRate
+        val bufferInfo = MediaCodec.BufferInfo()
+
+        try {
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrateFor(width, height))
+                setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            }
+            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = encoder.createInputSurface()
+            encoder.start()
+            val pfd = context.contentResolver.openFileDescriptor(destination, "w")
+                ?: throw IOException("تعذر إنشاء ملف الفيديو")
+            muxer = MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            pfd.close()
+
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val target = fitRect(bitmap.width, bitmap.height, width, height)
+            val canvasSurface = inputSurface
+            for (i in 0 until totalFrames) {
+                val canvas: Canvas = canvasSurface.lockCanvas(null)
+                try {
+                    canvas.drawColor(Color.rgb(16, 43, 80))
+                    // Gentle fade-in during the opening second; original slide geometry remains intact.
+                    paint.alpha = (255f * min(1f, (i + 1f) / frameRate)).toInt()
+                    canvas.drawBitmap(bitmap, null, target, paint)
+                } finally {
+                    canvasSurface.unlockCanvasAndPost(canvas)
+                }
+                drainEncoder(encoder, bufferInfo, muxer, { index ->
+                    trackIndex = index
+                    muxerStarted = true
+                }, { muxerStarted }, false)
+                frameIndex = i + 1
+                if (frameIndex % frameRate == 0) onProgress(frameIndex * 100 / totalFrames)
+            }
+
+            encoder.signalEndOfInputStream()
+            drainEncoder(encoder, bufferInfo, muxer, { index ->
+                trackIndex = index
+                muxerStarted = true
+            }, { muxerStarted }, true)
+            if (!muxerStarted || trackIndex < 0) throw IOException("لم ينتج مشفر الفيديو مسارًا صالحًا")
+            onProgress(100)
+        } finally {
+            try { encoder?.stop() } catch (_: Exception) {}
+            try { encoder?.release() } catch (_: Exception) {}
+            try { inputSurface?.release() } catch (_: Exception) {}
+            try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
+            try { muxer?.release() } catch (_: Exception) {}
+            bitmap.recycle()
+        }
+    }
+
+    private fun drainEncoder(
+        encoder: MediaCodec,
+        info: MediaCodec.BufferInfo,
+        muxer: MediaMuxer,
+        onFormat: (Int) -> Unit,
+        isMuxerStarted: () -> Boolean,
+        endOfStream: Boolean
+    ) {
+        var idleCount = 0
+        while (true) {
+            when (val index = encoder.dequeueOutputBuffer(info, if (endOfStream) 10_000 else 0)) {
+                MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!endOfStream || ++idleCount > 10) return
+                }
+                MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    if (isMuxerStarted()) throw IOException("تغير تنسيق المشفر أكثر من مرة")
+                    onFormat(muxer.addTrack(encoder.outputFormat))
+                    muxer.start()
+                }
+                else -> if (index >= 0) {
+                    val encoded = encoder.getOutputBuffer(index)
+                    if (encoded != null && info.size > 0 && isMuxerStarted()) {
+                        encoded.position(info.offset)
+                        encoded.limit(info.offset + info.size)
+                        muxer.writeSampleData(0, encoded, info)
+                    }
+                    val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    encoder.releaseOutputBuffer(index, false)
+                    if (eos) return
+                }
+            }
+        }
+    }
+
+    private fun fitRect(sourceWidth: Int, sourceHeight: Int, outputWidth: Int, outputHeight: Int): RectF {
+        val scale = min(outputWidth.toFloat() / sourceWidth, outputHeight.toFloat() / sourceHeight)
+        val w = sourceWidth * scale
+        val h = sourceHeight * scale
+        val left = (outputWidth - w) / 2f
+        val top = (outputHeight - h) / 2f
+        return RectF(left, top, left + w, top + h)
+    }
+
+    private fun bitrateFor(width: Int, height: Int): Int =
+        (width.toLong() * height * 5L).coerceIn(2_000_000L, 24_000_000L).toInt()
+}
