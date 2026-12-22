@@ -2,6 +2,9 @@ package com.deeb.motion
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -29,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.rememberAsyncImagePainter
 
 private val Navy = Color(0xFF102B50)
@@ -53,11 +57,39 @@ fun DeebMotionApp() {
     var goldShine by remember { mutableStateOf(true) }
     var previewRunning by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("ارفع سلايد للبدء") }
+    var exportProgress by remember { mutableIntStateOf(0) }
+    var exporting by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val exportExecutor = remember { Executors.newSingleThreadExecutor() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             imageUri = uri
             previewRunning = false
             status = "تم تحميل السلايد. المعاينة تعرض التصميم كاملًا دون قص."
+        }
+    }
+    val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { destination ->
+        val source = imageUri
+        if (destination != null && source != null && !exporting) {
+            exporting = true
+            exportProgress = 0
+            status = "جارٍ إنشاء ملف MP4..."
+            val dimensions = when (aspect) {
+                "أفقي 16:9" -> 1920 to 1080
+                "مربع 1:1" -> 1080 to 1080
+                else -> 1080 to 1920
+            }
+            exportExecutor.execute {
+                try {
+                    VideoExporter.export(context, source, destination, dimensions.first, dimensions.second, duration.toInt()) { value ->
+                        mainHandler.post { exportProgress = value }
+                    }
+                    mainHandler.post { exporting = false; status = "اكتمل تصدير MP4 بنجاح." }
+                } catch (error: Exception) {
+                    mainHandler.post { exporting = false; status = "فشل التصدير: ${error.message ?: "خطأ غير معروف"}" }
+                }
+            }
         }
     }
     val transition = rememberInfiniteTransition(label = "cinematicPreview")
@@ -133,11 +165,15 @@ fun DeebMotionApp() {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = imageUri != null
                 ) { Text(if (previewRunning) "إيقاف معاينة الحركة" else "تشغيل معاينة الحركة") }
+                Button(onClick = { saveVideo.launch("DEEB-MOTION.mp4") }, modifier = Modifier.fillMaxWidth(), enabled = imageUri != null && !exporting) {
+                    Text(if (exporting) "جارٍ التصدير $exportProgress%" else "تصدير فيديو MP4")
+                }
+                if (exporting) LinearProgressIndicator(progress = { exportProgress / 100f }, modifier = Modifier.fillMaxWidth())
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEFC8))) {
                     Text(status, modifier = Modifier.padding(14.dp), color = Navy)
                 }
                 Text(
-                    "مرحلة التطوير الحالية: معاينة تقريب سينمائي حي. لم يكتمل بعد فصل العناصر والنص العربي أو تصدير MP4.",
+                    "التصدير الحالي: فيديو MP4 بترميز H.264، مع احتواء السلايد كاملًا داخل الإطار دون قص. فصل العناصر وOCR العربي ما زالا قيد التطوير.",
                     color = Color.DarkGray,
                     fontSize = 12.sp
                 )
