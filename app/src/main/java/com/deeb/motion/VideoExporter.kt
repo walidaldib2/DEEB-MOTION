@@ -79,7 +79,7 @@ object VideoExporter {
                 drainEncoder(encoder, bufferInfo, muxer, { index ->
                     trackIndex = index
                     muxerStarted = true
-                }, { muxerStarted }, false)
+                }, { muxerStarted }, { trackIndex }, false)
                 frameIndex = i + 1
                 if (frameIndex % frameRate == 0) onProgress(frameIndex * 100 / totalFrames)
             }
@@ -88,7 +88,7 @@ object VideoExporter {
             drainEncoder(encoder, bufferInfo, muxer, { index ->
                 trackIndex = index
                 muxerStarted = true
-            }, { muxerStarted }, true)
+            }, { muxerStarted }, { trackIndex }, true)
             if (!muxerStarted || trackIndex < 0) throw IOException("لم ينتج مشفر الفيديو مسارًا صالحًا")
             onProgress(100)
         } finally {
@@ -108,6 +108,7 @@ object VideoExporter {
         muxer: MediaMuxer,
         onFormat: (Int) -> Unit,
         isMuxerStarted: () -> Boolean,
+        outputTrackIndex: () -> Int,
         endOfStream: Boolean
     ) {
         var idleCount = 0
@@ -123,10 +124,14 @@ object VideoExporter {
                 }
                 else -> if (index >= 0) {
                     val encoded = encoder.getOutputBuffer(index)
-                    if (encoded != null && info.size > 0 && isMuxerStarted()) {
+                    if (encoded != null && info.size > 0 && isMuxerStarted() &&
+                        info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0
+                    ) {
                         encoded.position(info.offset)
                         encoded.limit(info.offset + info.size)
-                        muxer.writeSampleData(0, encoded, info)
+                        val track = outputTrackIndex()
+                        if (track < 0) throw IOException("مسار الفيديو غير جاهز")
+                        muxer.writeSampleData(track, encoded, info)
                     }
                     val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     encoder.releaseOutputBuffer(index, false)
