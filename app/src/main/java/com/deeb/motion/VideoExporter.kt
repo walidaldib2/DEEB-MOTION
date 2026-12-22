@@ -40,6 +40,7 @@ object VideoExporter {
         var encoder: MediaCodec? = null
         var inputSurface: Surface? = null
         var muxer: MediaMuxer? = null
+        var outputDescriptor: android.os.ParcelFileDescriptor? = null
         var muxerStarted = false
         var trackIndex = -1
         var frameIndex = 0
@@ -58,10 +59,9 @@ object VideoExporter {
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             inputSurface = encoder.createInputSurface()
             encoder.start()
-            val pfd = context.contentResolver.openFileDescriptor(destination, "w")
+            outputDescriptor = context.contentResolver.openFileDescriptor(destination, "w")
                 ?: throw IOException("تعذر إنشاء ملف الفيديو")
-            muxer = MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-            pfd.close()
+            muxer = MediaMuxer(outputDescriptor!!.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
 
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val target = fitRect(bitmap.width, bitmap.height, width, height)
@@ -97,6 +97,7 @@ object VideoExporter {
             try { inputSurface?.release() } catch (_: Exception) {}
             try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
             try { muxer?.release() } catch (_: Exception) {}
+            try { outputDescriptor?.close() } catch (_: Exception) {}
             bitmap.recycle()
         }
     }
