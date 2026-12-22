@@ -6,6 +6,25 @@ plugins {
 android {
     namespace = "com.deeb.motion"
     compileSdk = 35
+
+    // A single upload key must sign every distributable release.
+    // The private keystore is supplied only through GitHub Actions secrets.
+    val releaseStoreFile = System.getenv("DEEB_UPLOAD_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("DEEB_UPLOAD_STORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("DEEB_UPLOAD_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("DEEB_UPLOAD_KEY_PASSWORD")
+
+    signingConfigs {
+        create("release") {
+            if (!releaseStoreFile.isNullOrBlank()) {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.deeb.motion"
         minSdk = 26
@@ -44,6 +63,18 @@ android {
         }
     }
     buildFeatures { compose = true }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
