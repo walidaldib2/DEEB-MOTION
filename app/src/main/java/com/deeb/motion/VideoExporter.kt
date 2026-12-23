@@ -40,6 +40,9 @@ object VideoExporter {
         require(durationSeconds in 4..30)
 
         val bitmap = decodeSlide(context, source)
+        val imageLayerBitmaps = layers.filter { it.kind == LayerKind.IMAGE }.associate { layer ->
+            layer.id to decodeSlide(context, Uri.parse(layer.assetUri))
+        }
 
         var encoder: MediaCodec? = null
         var inputSurface: Surface? = null
@@ -82,6 +85,29 @@ object VideoExporter {
                     paint.alpha = (255f * min(1f, (i + 1f) / frameRate)).toInt()
                     canvas.drawBitmap(bitmap, null, target, paint)
                     val timeMs = i * 1000L / frameRate
+                    val imageLayers = layers.filter { it.kind == LayerKind.IMAGE && it.isVisibleAt(timeMs) }
+                    imageLayers.forEach { layer ->
+                        val image = imageLayerBitmaps[layer.id] ?: return@forEach
+                        val transform = TimelineMath.transformAt(layer, timeMs)
+                        val maxWidth = width * 0.42f * transform.scale
+                        val maxHeight = height * 0.42f * transform.scale
+                        val fitted = VideoGeometry.fitRect(image.width, image.height, maxWidth.toInt().coerceAtLeast(1), maxHeight.toInt().coerceAtLeast(1))
+                        val drawWidth = fitted.right - fitted.left
+                        val drawHeight = fitted.bottom - fitted.top
+                        val destinationRect = RectF(
+                            transform.x * width - drawWidth / 2f,
+                            transform.y * height - drawHeight / 2f,
+                            transform.x * width + drawWidth / 2f,
+                            transform.y * height + drawHeight / 2f
+                        )
+                        val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                            alpha = (255f * transform.opacity).toInt().coerceIn(0, 255)
+                        }
+                        canvas.save()
+                        canvas.rotate(transform.rotationDegrees, transform.x * width, transform.y * height)
+                        canvas.drawBitmap(image, null, destinationRect, imagePaint)
+                        canvas.restore()
+                    }
                     val textLayers = layers.filter { it.kind == LayerKind.TEXT && it.isVisibleAt(timeMs) }
                     textLayers.forEachIndexed { layerIndex, layer ->
                         val rawText = layer.text.orEmpty()
@@ -137,6 +163,7 @@ object VideoExporter {
             try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
             try { muxer?.release() } catch (_: Exception) {}
             try { outputDescriptor?.close() } catch (_: Exception) {}
+            imageLayerBitmaps.values.forEach { try { it.recycle() } catch (_: Exception) {} }
             bitmap.recycle()
         }
     }
