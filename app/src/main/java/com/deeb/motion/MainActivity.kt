@@ -113,7 +113,7 @@ fun DeebMotionApp() {
             exporting = true
             exportProgress = 0
             status = "جارٍ إنشاء ملف MP4..."
-            val preset = VideoGeometry.preset(aspect)
+            val preset = if (aspect == "مخصص") VideoGeometry.custom(customWidth, customHeight) else VideoGeometry.preset(aspect)
             val dimensions = preset.width to preset.height
             exportExecutor.execute {
                 try {
@@ -335,7 +335,7 @@ fun DeebMotionApp() {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = imageUri != null
                 ) { Text(if (previewRunning) "إيقاف معاينة الحركة" else "تشغيل معاينة الحركة") }
-                Button(onClick = { saveVideo.launch("DEEB-MOTION.mp4") }, modifier = Modifier.fillMaxWidth(), enabled = imageUri != null && !exporting) {
+                Button(onClick = { val check = runCatching { if (aspect == "مخصص") VideoGeometry.custom(customWidth, customHeight) else VideoGeometry.preset(aspect) }; if (check.isSuccess) saveVideo.launch("DEEB-MOTION.mp4") else status = check.exceptionOrNull()?.message ?: "أبعاد غير صالحة" }, modifier = Modifier.fillMaxWidth(), enabled = imageUri != null && !exporting) {
                     Text(if (exporting) "جارٍ التصدير $exportProgress%" else "تصدير فيديو MP4")
                 }
                 if (exporting) LinearProgressIndicator(progress = { exportProgress / 100f }, modifier = Modifier.fillMaxWidth())
