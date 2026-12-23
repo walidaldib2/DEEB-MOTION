@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -137,6 +138,42 @@ fun TimelineEditorPanel(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("محتوى النص") }
                     )
+                    Text("حجم الخط: " + selected.textSizeSp.toInt())
+                    Slider(value = selected.textSizeSp, onValueChange = {
+                        onUpdateLayer(selected.copy(textSizeSp = it))
+                    }, valueRange = 8f..80f)
+                    Text("لون النص")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "أبيض" to android.graphics.Color.WHITE,
+                            "ذهبي" to android.graphics.Color.rgb(212, 168, 63),
+                            "أحمر" to android.graphics.Color.rgb(220, 45, 45),
+                            "أسود" to android.graphics.Color.BLACK,
+                            "أزرق" to android.graphics.Color.rgb(35, 105, 210)
+                        ).forEach { (label, color) ->
+                            FilterChip(selected = selected.textColor == color,
+                                onClick = { onUpdateLayer(selected.copy(textColor = color)) },
+                                label = { Text(label) })
+                        }
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("خط عريض", modifier = Modifier.weight(1f))
+                        Switch(checked = selected.textBold, onCheckedChange = {
+                            onUpdateLayer(selected.copy(textBold = it))
+                        })
+                    }
+                    Text("محاذاة النص")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            LayerTextAlignment.START to "بداية",
+                            LayerTextAlignment.CENTER to "وسط",
+                            LayerTextAlignment.END to "نهاية"
+                        ).forEach { (alignment, label) ->
+                            FilterChip(selected = selected.textAlignment == alignment,
+                                onClick = { onUpdateLayer(selected.copy(textAlignment = alignment)) },
+                                label = { Text(label) })
+                        }
+                    }
                 } else if (selected.kind == LayerKind.IMAGE) {
                     Text("طبقة صورة: يمكن تعديل موضعها وحجمها ودورانها وشفافيتها من عناصر التحكم أعلاه.")
                 }
