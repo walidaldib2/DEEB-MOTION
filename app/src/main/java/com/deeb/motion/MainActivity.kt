@@ -72,8 +72,10 @@ fun DeebMotionApp() {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val exportExecutor = remember { Executors.newSingleThreadExecutor() }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: SecurityException) { status = "مزود الملفات لا يدعم حفظ صلاحية الصورة بشكل دائم." }
             imageUri = uri
             previewRunning = false
             status = "تم تحميل السلايد. المعاينة تعرض التصميم كاملًا دون قص."
@@ -125,6 +127,36 @@ fun DeebMotionApp() {
                     mainHandler.post { exporting = false; status = "فشل التصدير: ${error.message ?: "خطأ غير معروف"}" }
                 }
             }
+        }
+    }
+    val saveProject = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { destination ->
+        if (destination != null) {
+            try {
+                val json = ProjectCodec.encode(imageUri?.toString().orEmpty(), aspect, customWidth, customHeight, duration, typing, cinematic, goldShine, timelineLayers)
+                context.contentResolver.openOutputStream(destination)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    ?: throw java.io.IOException("تعذر الكتابة إلى ملف المشروع")
+                status = "تم حفظ ملف المشروع بكل الطبقات والتوقيتات والإعدادات."
+            } catch (error: Exception) { status = "تعذر حفظ المشروع: " + (error.message ?: "خطأ غير معروف") }
+        }
+    }
+    val loadProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { projectUri ->
+        if (projectUri != null) {
+            try {
+                val json = context.contentResolver.openInputStream(projectUri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: throw java.io.IOException("تعذر قراءة ملف المشروع")
+                val project = ProjectCodec.decode(json)
+                val restoredSource = project.sourceUri?.let(Uri::parse)
+                val allUris = listOfNotNull(restoredSource) + project.layers.mapNotNull { it.assetUri?.let(Uri::parse) }
+                allUris.forEach { uri -> try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { } }
+                if (restoredSource != null) context.contentResolver.openInputStream(restoredSource)?.use { } ?: throw java.io.IOException("صورة السلايد الأصلية غير متاحة")
+                project.layers.filter { it.kind == LayerKind.IMAGE }.forEach { layer ->
+                    context.contentResolver.openInputStream(Uri.parse(layer.assetUri))?.use { } ?: throw java.io.IOException("الصورة التابعة للطبقة " + layer.name + " غير متاحة")
+                }
+                imageUri = restoredSource; aspect = project.aspect; customWidth = project.customWidth; customHeight = project.customHeight
+                duration = project.durationSeconds; typing = project.typing; cinematic = project.cinematic; goldShine = project.goldShine
+                timelineLayers = project.layers; playheadMs = 0L; previewRunning = false
+                status = "تم استعادة المشروع والطبقات بنجاح."
+            } catch (error: Exception) { status = "تعذر فتح المشروع: " + (error.message ?: "ملف غير صالح") }
         }
     }
     LaunchedEffect(previewRunning, duration) {
@@ -265,7 +297,7 @@ fun DeebMotionApp() {
                         }
                     }
                 }
-                Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { picker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (imageUri == null) "اختيار سلايد من الهاتف" else "تغيير السلايد")
                 }
                 OutlinedButton(
@@ -273,6 +305,12 @@ fun DeebMotionApp() {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = imageUri != null
                 ) { Text("إضافة صورة كطبقة مستقلة") }
+                SectionTitle("ملفات المشروع")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { saveProject.launch("DEEB-MOTION-project.json") }, modifier = Modifier.weight(1f), enabled = imageUri != null) { Text("حفظ المشروع") }
+                    OutlinedButton(onClick = { loadProject.launch(arrayOf("application/json", "text/json", "*/*")) }, modifier = Modifier.weight(1f)) { Text("فتح مشروع") }
+                }
+                Text("ملف JSON يحفظ إعدادات الفيديو والطبقات والتوقيتات. احتفظ بالصور الأصلية في أماكنها حتى يمكن استعادتها.")
                 SectionTitle("مقاس الفيديو والمنصة")
                 Text("مقاسات جاهزة للنشر، أو أدخل أي أبعاد تريدها.", color = Color.DarkGray, fontSize = 12.sp)
                 VideoGeometry.publishingPresets.chunked(2).forEach { rowPresets ->
