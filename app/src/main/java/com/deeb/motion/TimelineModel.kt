@@ -7,6 +7,7 @@ import java.util.Locale
 enum class LayerKind { IMAGE, TEXT, SHAPE, OVERLAY }
 enum class MotionEasing { LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT }
 enum class LayerTextAlignment { START, CENTER, END }
+enum class LayerFontFamily { SANS, SERIF, MONOSPACE }
 
 data class MotionKeyframe(
     val timeMs: Long,
@@ -38,7 +39,8 @@ data class TimelineLayer(
     val textColor: Int = android.graphics.Color.WHITE,
     val textSizeSp: Float = 23f,
     val textBold: Boolean = true,
-    val textAlignment: LayerTextAlignment = LayerTextAlignment.CENTER
+    val textAlignment: LayerTextAlignment = LayerTextAlignment.CENTER,
+    val fontFamily: LayerFontFamily = LayerFontFamily.SANS
 ) {
     init {
         require(id.isNotBlank())
