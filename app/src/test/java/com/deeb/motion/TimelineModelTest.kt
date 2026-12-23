@@ -56,4 +56,36 @@ class TimelineModelTest {
         assertEquals(0L, TimelineMath.clampPlayhead(-100, 8000))
         assertEquals(8000L, TimelineMath.clampPlayhead(9000, 8000))
     }
+    @Test fun keyframesInterpolatePositionScaleRotationAndOpacity() {
+        val layer = TimelineLayer(
+            id = "motion", name = "عنصر", kind = LayerKind.TEXT,
+            startMs = 1000, durationMs = 2000, text = "عنوان",
+            easing = MotionEasing.LINEAR,
+            keyframes = listOf(
+                MotionKeyframe(0, 0.1f, 0.2f, 1f, 0f, 1f),
+                MotionKeyframe(2000, 0.9f, 0.8f, 2f, 90f, 0.2f)
+            )
+        )
+        val middle = TimelineMath.transformAt(layer, 2000)
+        assertEquals(0.5f, middle.x, 0.001f)
+        assertEquals(0.5f, middle.y, 0.001f)
+        assertEquals(1.5f, middle.scale, 0.001f)
+        assertEquals(45f, middle.rotationDegrees, 0.001f)
+        assertEquals(0.6f, middle.opacity, 0.001f)
+    }
+
+    @Test fun keyframeTransformHoldsEndpointsAndDefaultsToCentered() {
+        val empty = TimelineLayer("empty", "فارغ", LayerKind.TEXT, 0, 1000, text = "نص")
+        val centered = TimelineMath.transformAt(empty, 500)
+        assertEquals(0.5f, centered.x, 0.001f)
+        assertEquals(1f, centered.opacity, 0.001f)
+
+        val keyed = empty.copy(keyframes = listOf(
+            MotionKeyframe(300, 0.2f, 0.3f),
+            MotionKeyframe(800, 0.7f, 0.6f)
+        ))
+        assertEquals(0.2f, TimelineMath.transformAt(keyed, 0).x, 0.001f)
+        assertEquals(0.7f, TimelineMath.transformAt(keyed, 1000).x, 0.001f)
+    }
+
 }
