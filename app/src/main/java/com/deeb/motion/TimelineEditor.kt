@@ -81,7 +81,7 @@ fun TimelineEditorPanel(
                 }
             }
 
-            if (selected != null && selected.kind == LayerKind.TEXT) {
+            if (selected != null) {
                 Text("تحرير: ${selected.name}", style = MaterialTheme.typography.titleSmall)
                 val localKeyframeTime = (playheadMs - selected.startMs).coerceIn(0L, selected.durationMs)
                 val currentTransform = TimelineMath.transformAt(selected, playheadMs)
@@ -130,12 +130,16 @@ fun TimelineEditorPanel(
                     valueRange = 0f..1f
                 )
                 Text("نقاط الحركة: ${selected.keyframes.size}")
-                TextField(
-                    value = selected.text.orEmpty(),
-                    onValueChange = { onUpdateLayer(selected.copy(text = it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("محتوى النص") }
-                )
+                if (selected.kind == LayerKind.TEXT) {
+                    TextField(
+                        value = selected.text.orEmpty(),
+                        onValueChange = { onUpdateLayer(selected.copy(text = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("محتوى النص") }
+                    )
+                } else if (selected.kind == LayerKind.IMAGE) {
+                    Text("طبقة صورة: يمكن تعديل موضعها وحجمها ودورانها وشفافيتها من عناصر التحكم أعلاه.")
+                }
                 Text("بداية الظهور: ${selected.startMs / 1000f} ث")
                 Slider(
                     value = selected.startMs.toFloat().coerceIn(0f, (safeDuration - 1000L).toFloat()),
