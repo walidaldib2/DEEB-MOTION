@@ -28,7 +28,12 @@ class TimelineModelTest {
         for (easing in MotionEasing.values()) {
             assertEquals(0f, TimelineMath.easedProgress(0f, easing), 0.001f)
             assertEquals(1f, TimelineMath.easedProgress(1f, easing), 0.001f)
-            assertEquals(0.5f, TimelineMath.easedProgress(0.5f, easing), 0.001f)
+            val expectedMidpoint = when (easing) {
+                MotionEasing.LINEAR, MotionEasing.EASE_IN_OUT -> 0.5f
+                MotionEasing.EASE_IN -> 0.25f
+                MotionEasing.EASE_OUT -> 0.75f
+            }
+            assertEquals(expectedMidpoint, TimelineMath.easedProgress(0.5f, easing), 0.001f)
         }
     }
 
