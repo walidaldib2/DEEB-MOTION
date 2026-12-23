@@ -6,6 +6,7 @@ import java.util.Locale
 /** Serializable-ready editing model: each visual object owns its timing and keyframes. */
 enum class LayerKind { IMAGE, TEXT, SHAPE, OVERLAY }
 enum class MotionEasing { LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT }
+enum class LayerTextAlignment { START, CENTER, END }
 
 data class MotionKeyframe(
     val timeMs: Long,
@@ -33,13 +34,18 @@ data class TimelineLayer(
     val keyframes: List<MotionKeyframe> = emptyList(),
     val easing: MotionEasing = MotionEasing.EASE_IN_OUT,
     val typewriter: Boolean = false,
-    val rtl: Boolean = true
+    val rtl: Boolean = true,
+    val textColor: Int = android.graphics.Color.WHITE,
+    val textSizeSp: Float = 23f,
+    val textBold: Boolean = true,
+    val textAlignment: LayerTextAlignment = LayerTextAlignment.CENTER
 ) {
     init {
         require(id.isNotBlank())
         require(name.isNotBlank())
         require(startMs >= 0)
         require(durationMs > 0)
+        require(textSizeSp in 8f..160f)
         require(kind != LayerKind.TEXT || !text.isNullOrBlank())
         require(kind != LayerKind.IMAGE || !assetUri.isNullOrBlank())
         require(keyframes.zipWithNext().all { (a, b) -> a.timeMs < b.timeMs })
