@@ -19,6 +19,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -137,7 +139,7 @@ fun DeebMotionApp() {
             ) {
                 Text("حوّل السلايد الثابت إلى فيديو متحرك", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                    Box(
+                    BoxWithConstraints(
                         Modifier.fillMaxWidth().height(330.dp).padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDE5D5)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -162,10 +164,24 @@ fun DeebMotionApp() {
                                     } else {
                                         layer.text.orEmpty()
                                     }
+                                    val transform = TimelineMath.transformAt(layer, playheadMs)
                                     if (visibleText.isNotEmpty()) {
                                         Text(
                                             text = visibleText,
-                                            modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .offset(
+                                                    x = maxWidth * (transform.x - 0.5f),
+                                                    y = maxHeight * (transform.y - 0.5f)
+                                                )
+                                                .graphicsLayer {
+                                                    scaleX = transform.scale
+                                                    scaleY = transform.scale
+                                                    rotationZ = transform.rotationDegrees
+                                                    alpha = transform.opacity
+                                                    transformOrigin = TransformOrigin.Center
+                                                }
+                                                .padding(18.dp),
                                             color = Color.White,
                                             fontSize = 23.sp,
                                             fontWeight = FontWeight.Bold
