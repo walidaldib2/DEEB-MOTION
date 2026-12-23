@@ -55,7 +55,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DeebMotionApp() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
-    var aspect by remember { mutableStateOf("عمودي 9:16") }
+    var aspect by remember { mutableStateOf("TikTok / Reels / Shorts 9:16") }
+    var customWidth by remember { mutableStateOf("1080") }
+    var customHeight by remember { mutableStateOf("1920") }
+    var dimensionsError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableFloatStateOf(8f) }
     var timelineLayers by remember { mutableStateOf(emptyList<TimelineLayer>()) }
     var playheadMs by remember { mutableLongStateOf(0L) }
