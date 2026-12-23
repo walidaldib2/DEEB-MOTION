@@ -7,6 +7,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -28,6 +33,7 @@ object VideoExporter {
         width: Int,
         height: Int,
         durationSeconds: Int,
+        layers: List<TimelineLayer> = emptyList(),
         onProgress: (Int) -> Unit
     ) {
         require(width > 0 && height > 0 && width % 2 == 0 && height % 2 == 0)
@@ -71,6 +77,32 @@ object VideoExporter {
                     // Gentle fade-in during the opening second; original slide geometry remains intact.
                     paint.alpha = (255f * min(1f, (i + 1f) / frameRate)).toInt()
                     canvas.drawBitmap(bitmap, null, target, paint)
+                    val timeMs = i * 1000L / frameRate
+                    val textLayers = layers.filter { it.kind == LayerKind.TEXT && it.isVisibleAt(timeMs) }
+                    textLayers.forEachIndexed { layerIndex, layer ->
+                        val rawText = layer.text.orEmpty()
+                        val progress = TimelineMath.easedProgress(TimelineMath.progressAt(layer, timeMs), layer.easing)
+                        val visibleText = if (layer.typewriter) TimelineMath.revealedText(rawText, progress) else rawText
+                        if (visibleText.isNotEmpty()) {
+                            val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                                color = Color.WHITE
+                                textSize = (height * 0.035f).coerceIn(28f, 76f)
+                                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                                setShadowLayer(height * 0.004f, 0f, height * 0.002f, Color.BLACK)
+                            }
+                            val textWidth = (width * 0.90f).toInt().coerceAtLeast(1)
+                            val layout = StaticLayout.Builder.obtain(visibleText, 0, visibleText.length, textPaint, textWidth)
+                                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                                .setTextDirection(TextDirectionHeuristics.RTL)
+                                .setIncludePad(false)
+                                .build()
+                            val bottomOffset = height * 0.06f + layerIndex * (height * 0.09f)
+                            canvas.save()
+                            canvas.translate((width - textWidth) / 2f, (height - bottomOffset - layout.height).coerceAtLeast(0f))
+                            layout.draw(canvas)
+                            canvas.restore()
+                        }
+                    }
                 } finally {
                     canvasSurface.unlockCanvasAndPost(canvas)
                 }
