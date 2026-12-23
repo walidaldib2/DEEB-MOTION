@@ -161,6 +161,9 @@ fun DeebMotionApp() {
                     playheadMs = playheadMs,
                     projectDurationMs = duration.toLong() * 1000L,
                     onPlayheadChange = { playheadMs = it },
+                    onUpdateLayer = { updated ->
+                        timelineLayers = timelineLayers.map { if (it.id == updated.id) updated else it }
+                    },
                     onAddTextLayer = { value ->
                         val index = timelineLayers.count { it.kind == LayerKind.TEXT } + 1
                         val layer = TimelineLayer(
