@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -239,6 +240,11 @@ fun DeebMotionApp() {
                                             color = Color(layer.textColor),
                                             fontSize = layer.textSizeSp.sp,
                                             fontWeight = if (layer.textBold) FontWeight.Bold else FontWeight.Normal,
+                                            fontFamily = when (layer.fontFamily) {
+                                                LayerFontFamily.SANS -> FontFamily.SansSerif
+                                                LayerFontFamily.SERIF -> FontFamily.Serif
+                                                LayerFontFamily.MONOSPACE -> FontFamily.Monospace
+                                            },
                                             textAlign = when (layer.textAlignment) {
                                                 LayerTextAlignment.START -> TextAlign.Start
                                                 LayerTextAlignment.CENTER -> TextAlign.Center
