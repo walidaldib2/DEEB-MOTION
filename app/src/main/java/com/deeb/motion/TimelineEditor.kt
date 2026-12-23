@@ -174,6 +174,18 @@ fun TimelineEditorPanel(
                                 label = { Text(label) })
                         }
                     }
+                    Text("نوع الخط")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            LayerFontFamily.SANS to "حديث",
+                            LayerFontFamily.SERIF to "كلاسيكي",
+                            LayerFontFamily.MONOSPACE to "ثابت"
+                        ).forEach { (family, label) ->
+                            FilterChip(selected = selected.fontFamily == family,
+                                onClick = { onUpdateLayer(selected.copy(fontFamily = family)) },
+                                label = { Text(label) })
+                        }
+                    }
                 } else if (selected.kind == LayerKind.IMAGE) {
                     Text("طبقة صورة: يمكن تعديل موضعها وحجمها ودورانها وشفافيتها من عناصر التحكم أعلاه.")
                 }
