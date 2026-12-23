@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
 fun DeebMotionApp() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var aspect by remember { mutableStateOf("عمودي 9:16") }
-    var duration by remember { mutableFloatStateOf(8f) }
+    var duration by remember { mutableFloatStateOf(8f) }\n    var timelineLayers by remember { mutableStateOf(emptyList<TimelineLayer>()) }\n    var playheadMs by remember { mutableLongStateOf(0L) }
     var typing by remember { mutableStateOf(true) }
     var cinematic by remember { mutableStateOf(true) }
     var goldShine by remember { mutableStateOf(true) }
@@ -154,6 +154,27 @@ fun DeebMotionApp() {
                 SectionTitle("مدة الفيديو")
                 Text("${duration.toInt()} ثوانٍ", color = Navy, fontWeight = FontWeight.Bold)
                 Slider(value = duration, onValueChange = { duration = it }, valueRange = 4f..30f)
+                TimelineEditorPanel(
+                    layers = timelineLayers,
+                    playheadMs = playheadMs,
+                    projectDurationMs = duration.toLong() * 1000L,
+                    onPlayheadChange = { playheadMs = it },
+                    onAddTextLayer = { value ->
+                        val index = timelineLayers.count { it.kind == LayerKind.TEXT } + 1
+                        val layer = TimelineLayer(
+                            id = java.util.UUID.randomUUID().toString(),
+                            name = "نص $index",
+                            kind = LayerKind.TEXT,
+                            startMs = playheadMs,
+                            durationMs = (duration.toLong() * 1000L - playheadMs).coerceAtLeast(1000L),
+                            text = value,
+                            typewriter = typing,
+                            rtl = true,
+                            easing = MotionEasing.EASE_IN_OUT
+                        )
+                        timelineLayers = timelineLayers + layer
+                    }
+                )
                 OutlinedButton(
                     onClick = {
                         previewRunning = !previewRunning
