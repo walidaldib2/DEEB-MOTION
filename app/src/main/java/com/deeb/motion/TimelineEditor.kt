@@ -83,6 +83,53 @@ fun TimelineEditorPanel(
 
             if (selected != null && selected.kind == LayerKind.TEXT) {
                 Text("تحرير: ${selected.name}", style = MaterialTheme.typography.titleSmall)
+                val localKeyframeTime = (playheadMs - selected.startMs).coerceIn(0L, selected.durationMs)
+                val currentTransform = TimelineMath.transformAt(selected, playheadMs)
+                fun updateTransformAtPlayhead(transform: MotionTransform) {
+                    val frame = MotionKeyframe(
+                        timeMs = localKeyframeTime,
+                        x = transform.x.coerceIn(0f, 1f),
+                        y = transform.y.coerceIn(0f, 1f),
+                        scale = transform.scale.coerceIn(0.1f, 5f),
+                        rotationDegrees = transform.rotationDegrees.coerceIn(-360f, 360f),
+                        opacity = transform.opacity.coerceIn(0f, 1f)
+                    )
+                    val updatedFrames = (selected.keyframes.filterNot { it.timeMs == localKeyframeTime } + frame)
+                        .sortedBy { it.timeMs }
+                    onUpdateLayer(selected.copy(keyframes = updatedFrames))
+                }
+                Text("تحريك الطبقة عند المؤشر الحالي", style = MaterialTheme.typography.titleSmall)
+                Text("الموضع الأفقي: ${(currentTransform.x * 100).toInt()}٪")
+                Slider(
+                    value = currentTransform.x,
+                    onValueChange = { updateTransformAtPlayhead(currentTransform.copy(x = it)) },
+                    valueRange = 0f..1f
+                )
+                Text("الموضع الرأسي: ${(currentTransform.y * 100).toInt()}٪")
+                Slider(
+                    value = currentTransform.y,
+                    onValueChange = { updateTransformAtPlayhead(currentTransform.copy(y = it)) },
+                    valueRange = 0f..1f
+                )
+                Text("الحجم: ${"%.2f".format(currentTransform.scale)}")
+                Slider(
+                    value = currentTransform.scale.coerceIn(0.1f, 5f),
+                    onValueChange = { updateTransformAtPlayhead(currentTransform.copy(scale = it)) },
+                    valueRange = 0.1f..5f
+                )
+                Text("الدوران: ${currentTransform.rotationDegrees.toInt()}°")
+                Slider(
+                    value = currentTransform.rotationDegrees.coerceIn(-180f, 180f),
+                    onValueChange = { updateTransformAtPlayhead(currentTransform.copy(rotationDegrees = it)) },
+                    valueRange = -180f..180f
+                )
+                Text("الشفافية: ${(currentTransform.opacity * 100).toInt()}٪")
+                Slider(
+                    value = currentTransform.opacity,
+                    onValueChange = { updateTransformAtPlayhead(currentTransform.copy(opacity = it)) },
+                    valueRange = 0f..1f
+                )
+                Text("نقاط الحركة: ${selected.keyframes.size}")
                 TextField(
                     value = selected.text.orEmpty(),
                     onValueChange = { onUpdateLayer(selected.copy(text = it)) },
