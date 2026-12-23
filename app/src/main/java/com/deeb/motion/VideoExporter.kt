@@ -117,7 +117,14 @@ object VideoExporter {
                             val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                                 color = layer.textColor
                                 textSize = (layer.textSizeSp * height / 330f).coerceIn(16f, 240f)
-                                typeface = Typeface.create("sans-serif", if (layer.textBold) Typeface.BOLD else Typeface.NORMAL)
+                                typeface = Typeface.create(
+                                    when (layer.fontFamily) {
+                                        LayerFontFamily.SANS -> "sans-serif"
+                                        LayerFontFamily.SERIF -> "serif"
+                                        LayerFontFamily.MONOSPACE -> "monospace"
+                                    },
+                                    if (layer.textBold) Typeface.BOLD else Typeface.NORMAL
+                                )
                                 setShadowLayer(height * 0.004f, 0f, height * 0.002f, Color.BLACK)
                             }
                             val transform = TimelineMath.transformAt(layer, timeMs)
