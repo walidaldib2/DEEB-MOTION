@@ -273,11 +273,22 @@ fun DeebMotionApp() {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = imageUri != null
                 ) { Text("إضافة صورة كطبقة مستقلة") }
-                SectionTitle("مقاس الفيديو")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("عمودي 9:16", "أفقي 16:9", "مربع 1:1").forEach { option ->
-                        FilterChip(selected = aspect == option, onClick = { aspect = option }, label = { Text(option) })
+                SectionTitle("مقاس الفيديو والمنصة")
+                Text("مقاسات جاهزة للنشر، أو أدخل أي أبعاد تريدها.", color = Color.DarkGray, fontSize = 12.sp)
+                VideoGeometry.publishingPresets.chunked(2).forEach { rowPresets ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowPresets.forEach { preset ->
+                            FilterChip(modifier = Modifier.weight(1f), selected = aspect == preset.first, onClick = { aspect = preset.first }, label = { Text(preset.first, fontSize = 11.sp) })
+                        }
                     }
+                }
+                FilterChip(selected = aspect == "مخصص", onClick = { aspect = "مخصص" }, label = { Text("مقاس مخصص") })
+                if (aspect == "مخصص") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = customWidth, onValueChange = { customWidth = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("العرض بالبكسل") }, singleLine = true)
+                        OutlinedTextField(value = customHeight, onValueChange = { customHeight = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("الارتفاع بالبكسل") }, singleLine = true)
+                    }
+                    Text("الأبعاد الزوجية من 2 إلى 8192 بكسل لكل جانب.", color = Color.Gray, fontSize = 11.sp)
                 }
                 SectionTitle("التأثيرات")
                 SettingSwitch("كتابة النص تدريجيًا من اليمين لليسار", typing) { typing = it }
