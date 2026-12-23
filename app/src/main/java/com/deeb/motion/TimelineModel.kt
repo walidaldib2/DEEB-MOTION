@@ -50,6 +50,16 @@ data class TimelineLayer(
     fun isVisibleAt(timeMs: Long): Boolean = timeMs >= startMs && timeMs < endMs
 }
 
+
+/** Resolved transform at a point in a layer's local timeline. x/y are normalized canvas coordinates. */
+data class MotionTransform(
+    val x: Float,
+    val y: Float,
+    val scale: Float,
+    val rotationDegrees: Float,
+    val opacity: Float
+)
+
 object TimelineMath {
     fun clampPlayhead(timeMs: Long, durationMs: Long): Long {
         require(durationMs > 0)
@@ -71,6 +81,38 @@ object TimelineMath {
             MotionEasing.EASE_IN_OUT -> if (t < 0.5f) 2f * t * t else 1f - ((-2f * t + 2f).let { it * it }) / 2f
         }
     }
+
+    /**
+     * Interpolates keyframes at a layer-local time. Values between keyframes use the
+     * layer easing curve; before/after the keyed range the nearest keyframe is held.
+     * With no keyframes, the layer remains centered and fully visible.
+     */
+    fun transformAt(layer: TimelineLayer, projectTimeMs: Long): MotionTransform {
+        val frames = layer.keyframes
+        if (frames.isEmpty()) return MotionTransform(0.5f, 0.5f, 1f, 0f, 1f)
+        val localTime = (projectTimeMs - layer.startMs).coerceIn(0L, layer.durationMs)
+        if (localTime <= frames.first().timeMs) return frames.first().toTransform()
+        if (localTime >= frames.last().timeMs) return frames.last().toTransform()
+        val rightIndex = frames.indexOfFirst { it.timeMs >= localTime }.coerceAtLeast(1)
+        val left = frames[rightIndex - 1]
+        val right = frames[rightIndex]
+        val span = (right.timeMs - left.timeMs).coerceAtLeast(1L)
+        val raw = (localTime - left.timeMs).toFloat() / span
+        val t = easedProgress(raw, layer.easing)
+        return MotionTransform(
+            x = lerp(left.x, right.x, t),
+            y = lerp(left.y, right.y, t),
+            scale = lerp(left.scale, right.scale, t),
+            rotationDegrees = lerp(left.rotationDegrees, right.rotationDegrees, t),
+            opacity = lerp(left.opacity, right.opacity, t).coerceIn(0f, 1f)
+        )
+    }
+
+    private fun MotionKeyframe.toTransform() =
+        MotionTransform(x, y, scale, rotationDegrees, opacity)
+
+    private fun lerp(start: Float, end: Float, fraction: Float) =
+        start + (end - start) * fraction
 
     /** Number of Unicode code points revealed, avoiding splits inside surrogate pairs. */
     fun revealedCodePoints(text: String, progress: Float): Int {
