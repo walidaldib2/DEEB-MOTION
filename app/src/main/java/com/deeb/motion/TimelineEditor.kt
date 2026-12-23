@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,30 +20,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/**
- * First usable timeline controls. State remains owned by the screen so preview
- * and export can consume the same project model.
- */
+/** Timeline controls for selecting and editing individual text layers. */
 @Composable
 fun TimelineEditorPanel(
     layers: List<TimelineLayer>,
     playheadMs: Long,
     projectDurationMs: Long,
     onPlayheadChange: (Long) -> Unit,
-    onAddTextLayer: (String) -> Unit
+    onAddTextLayer: (String) -> Unit,
+    onUpdateLayer: (TimelineLayer) -> Unit
 ) {
     var draftText by remember { mutableStateOf("") }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    val selected = layers.firstOrNull { it.id == selectedId }
+    val safeDuration = projectDurationMs.coerceAtLeast(1000L)
+
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("المخطط الزمني والطبقات", style = MaterialTheme.typography.titleMedium)
-            Text("موضع التشغيل: ${playheadMs / 1000f} ث")
+            Text("موضع التشغيل: ${"%.2f".format(playheadMs / 1000f)} ث")
             Slider(
-                value = playheadMs.toFloat().coerceIn(0f, projectDurationMs.toFloat()),
+                value = playheadMs.toFloat().coerceIn(0f, safeDuration.toFloat()),
                 onValueChange = { onPlayheadChange(it.toLong()) },
-                valueRange = 0f..projectDurationMs.toFloat()
+                valueRange = 0f..safeDuration.toFloat()
             )
             TextField(
                 value = draftText,
@@ -62,22 +62,65 @@ fun TimelineEditorPanel(
                 },
                 enabled = draftText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("إضافة طبقة نص")
-            }
+            ) { Text("إضافة طبقة نص") }
+
+            Text("المس طبقة لاختيارها وتحريرها", style = MaterialTheme.typography.labelMedium)
             if (layers.isEmpty()) {
-                Text("لا توجد طبقات بعد. أضف طبقة نص لبدء بناء الحركة.")
+                Text("لا توجد طبقات بعد.")
             } else {
                 layers.forEachIndexed { index, layer ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Button(
+                        onClick = { selectedId = layer.id },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("${index + 1}. ${layer.name}")
-                        Text("${layer.startMs / 1000f}–${layer.endMs / 1000f} ث")
+                        Text(
+                            (if (selectedId == layer.id) "✓ " else "") +
+                                "${index + 1}. ${layer.name}  •  ${layer.startMs / 1000f}–${layer.endMs / 1000f} ث"
+                        )
                     }
-                    if (layer.kind == LayerKind.TEXT && layer.typewriter) {
-                        Text("كتابة تدريجية من اليمين لليسار", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            if (selected != null && selected.kind == LayerKind.TEXT) {
+                Text("تحرير: ${selected.name}", style = MaterialTheme.typography.titleSmall)
+                TextField(
+                    value = selected.text.orEmpty(),
+                    onValueChange = { onUpdateLayer(selected.copy(text = it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("محتوى النص") }
+                )
+                Text("بداية الظهور: ${selected.startMs / 1000f} ث")
+                Slider(
+                    value = selected.startMs.toFloat().coerceIn(0f, (safeDuration - 1000L).toFloat()),
+                    onValueChange = {
+                        val start = it.toLong().coerceIn(0L, safeDuration - 1L)
+                        val length = selected.durationMs.coerceAtMost(safeDuration - start).coerceAtLeast(1L)
+                        onUpdateLayer(selected.copy(startMs = start, durationMs = length))
+                    },
+                    valueRange = 0f..(safeDuration - 1L).toFloat()
+                )
+                Text("مدة العرض: ${selected.durationMs / 1000f} ث")
+                Slider(
+                    value = selected.durationMs.toFloat().coerceIn(1f, (safeDuration - selected.startMs).coerceAtLeast(1L).toFloat()),
+                    onValueChange = {
+                        val maxLength = (safeDuration - selected.startMs).coerceAtLeast(1L)
+                        onUpdateLayer(selected.copy(durationMs = it.toLong().coerceIn(1L, maxLength)))
+                    },
+                    valueRange = 1f..(safeDuration - selected.startMs).coerceAtLeast(1L).toFloat()
+                )
+                Text("منحنى الحركة")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MotionEasing.values().forEach { easing ->
+                        FilterChip(
+                            selected = selected.easing == easing,
+                            onClick = { onUpdateLayer(selected.copy(easing = easing)) },
+                            label = { Text(when (easing) {
+                                MotionEasing.LINEAR -> "خطي"
+                                MotionEasing.EASE_IN -> "دخول"
+                                MotionEasing.EASE_OUT -> "خروج"
+                                MotionEasing.EASE_IN_OUT -> "ناعم"
+                            }) }
+                        )
                     }
                 }
             }
