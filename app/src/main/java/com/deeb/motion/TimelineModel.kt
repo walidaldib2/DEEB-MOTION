@@ -1,5 +1,8 @@
 package com.deeb.motion
 
+import java.text.BreakIterator
+import java.util.Locale
+
 /** Serializable-ready editing model: each visual object owns its timing and keyframes. */
 enum class LayerKind { IMAGE, TEXT, SHAPE, OVERLAY }
 enum class MotionEasing { LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT }
@@ -73,5 +76,21 @@ object TimelineMath {
     fun revealedCodePoints(text: String, progress: Float): Int {
         val count = text.codePointCount(0, text.length)
         return (count * progress.coerceIn(0f, 1f)).toInt().coerceIn(0, count)
+    }
+
+    /** Reveal complete character boundaries so Arabic combining marks stay with their letters. */
+    fun revealedText(text: String, progress: Float, locale: Locale = Locale("ar")): String {
+        if (text.isEmpty()) return text
+        val iterator = BreakIterator.getCharacterInstance(locale)
+        iterator.setText(text)
+        val boundaries = mutableListOf<Int>()
+        var boundary = iterator.first()
+        while (boundary != BreakIterator.DONE) {
+            boundaries.add(boundary)
+            boundary = iterator.next()
+        }
+        val clusterCount = (boundaries.size - 1).coerceAtLeast(0)
+        val visibleClusters = (clusterCount * progress.coerceIn(0f, 1f)).toInt().coerceIn(0, clusterCount)
+        return text.substring(0, boundaries[visibleClusters])
     }
 }
