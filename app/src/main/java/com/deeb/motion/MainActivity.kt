@@ -82,7 +82,7 @@ fun DeebMotionApp() {
             val dimensions = preset.width to preset.height
             exportExecutor.execute {
                 try {
-                    VideoExporter.export(context, source, destination, dimensions.first, dimensions.second, duration.toInt()) { value ->
+                    VideoExporter.export(context, source, destination, dimensions.first, dimensions.second, duration.toInt(), timelineLayers.toList()) { value ->
                         mainHandler.post { exportProgress = value }
                     }
                     mainHandler.post { exporting = false; status = "اكتمل تصدير MP4 بنجاح." }
