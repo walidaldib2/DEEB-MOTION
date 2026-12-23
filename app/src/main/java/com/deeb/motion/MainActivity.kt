@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -235,9 +236,14 @@ fun DeebMotionApp() {
                                                     transformOrigin = TransformOrigin.Center
                                                 }
                                                 .padding(18.dp),
-                                            color = Color.White,
-                                            fontSize = 23.sp,
-                                            fontWeight = FontWeight.Bold
+                                            color = Color(layer.textColor),
+                                            fontSize = layer.textSizeSp.sp,
+                                            fontWeight = if (layer.textBold) FontWeight.Bold else FontWeight.Normal,
+                                            textAlign = when (layer.textAlignment) {
+                                                LayerTextAlignment.START -> TextAlign.Start
+                                                LayerTextAlignment.CENTER -> TextAlign.Center
+                                                LayerTextAlignment.END -> TextAlign.End
+                                            }
                                         )
                                     }
                                 }
