@@ -44,6 +44,14 @@ class TimelineModelTest {
         assertEquals(3, TimelineMath.revealedCodePoints(text, 1f))
     }
 
+    @Test fun typewriterKeepsArabicDiacriticsWithTheirLetters() {
+        val vocalized = "مُحَمَّد"
+        assertEquals("", TimelineMath.revealedText(vocalized, 0f))
+        assertEquals(vocalized, TimelineMath.revealedText(vocalized, 1f))
+        val partial = TimelineMath.revealedText(vocalized, 0.5f)
+        assertTrue(vocalized.startsWith(partial))
+    }
+
     @Test fun playheadCannotLeaveProjectDuration() {
         assertEquals(0L, TimelineMath.clampPlayhead(-100, 8000))
         assertEquals(8000L, TimelineMath.clampPlayhead(9000, 8000))
