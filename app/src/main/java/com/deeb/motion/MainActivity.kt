@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
+import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -91,6 +92,24 @@ fun DeebMotionApp() {
             }
         }
     }
+    LaunchedEffect(previewRunning, duration) {
+        if (previewRunning) {
+            val totalDuration = duration.toLong() * 1000L
+            var lastTick = System.nanoTime()
+            while (previewRunning && playheadMs < totalDuration) {
+                delay(16)
+                val now = System.nanoTime()
+                val elapsed = ((now - lastTick) / 1_000_000L).coerceAtLeast(1L)
+                lastTick = now
+                playheadMs = (playheadMs + elapsed).coerceAtMost(totalDuration)
+            }
+            if (playheadMs >= totalDuration) {
+                previewRunning = false
+                status = "انتهت معاينة الخط الزمني."
+            }
+        }
+    }
+
     val transition = rememberInfiniteTransition(label = "cinematicPreview")
     val fade by transition.animateFloat(
         initialValue = 0.94f,
@@ -204,8 +223,14 @@ fun DeebMotionApp() {
                 )
                 OutlinedButton(
                     onClick = {
-                        previewRunning = !previewRunning
-                        status = if (previewRunning) "معاينة تقريب سينمائي هادئ قيد التشغيل. هذه معاينة داخل التطبيق وليست ملف فيديو مُصدّرًا." else "تم إيقاف المعاينة."
+                        if (previewRunning) {
+                            previewRunning = false
+                            status = "تم إيقاف المعاينة."
+                        } else {
+                            if (playheadMs >= duration.toLong() * 1000L) playheadMs = 0L
+                            previewRunning = true
+                            status = "تشغيل معاينة الخط الزمني."
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = imageUri != null
