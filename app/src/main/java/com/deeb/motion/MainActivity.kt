@@ -51,7 +51,9 @@ class MainActivity : ComponentActivity() {
 fun DeebMotionApp() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var aspect by remember { mutableStateOf("عمودي 9:16") }
-    var duration by remember { mutableFloatStateOf(8f) }\n    var timelineLayers by remember { mutableStateOf(emptyList<TimelineLayer>()) }\n    var playheadMs by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableFloatStateOf(8f) }
+    var timelineLayers by remember { mutableStateOf(emptyList<TimelineLayer>()) }
+    var playheadMs by remember { mutableLongStateOf(0L) }
     var typing by remember { mutableStateOf(true) }
     var cinematic by remember { mutableStateOf(true) }
     var goldShine by remember { mutableStateOf(true) }
