@@ -29,6 +29,24 @@ class VideoGeometryTest {
         assertEquals(0f, rect.top, 0.01f)
     }
 
+    @Test fun publishingPresetsCoverCommonSocialAspectRatios() {
+        assertEquals(VideoGeometry.Dimensions(1080, 1920), VideoGeometry.preset("TikTok / Reels / Shorts 9:16"))
+        assertEquals(VideoGeometry.Dimensions(1920, 1080), VideoGeometry.preset("YouTube أفقي 16:9"))
+        assertEquals(VideoGeometry.Dimensions(1080, 1350), VideoGeometry.preset("منشور طولي 4:5"))
+        assertEquals(VideoGeometry.Dimensions(1028, 1536), VideoGeometry.preset("منشور طولي 2:3"))
+        assertTrue(VideoGeometry.publishingPresets.size >= 8)
+    }
+
+    @Test fun customDimensionsAcceptArbitraryEvenCanvasSizes() {
+        assertEquals(VideoGeometry.Dimensions(864, 1536), VideoGeometry.custom("864", "1536"))
+        assertEquals(VideoGeometry.Dimensions(1028, 1536), VideoGeometry.custom("1028", "1536"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun customDimensionsRejectOddVideoWidth() {
+        VideoGeometry.custom("1081", "1920")
+    }
+
     @Test fun fittedRectangleAlwaysStaysInsideOutput() {
         val rect = VideoGeometry.fitRect(4032, 3024, 1080, 1920)
         assertTrue(rect.left >= 0f && rect.top >= 0f)
