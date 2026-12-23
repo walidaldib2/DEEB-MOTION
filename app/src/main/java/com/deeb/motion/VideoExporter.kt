@@ -44,6 +44,8 @@ object VideoExporter {
         var encoder: MediaCodec? = null
         var inputSurface: Surface? = null
         var muxer: MediaMuxer? = null
+        var glRenderer: EglVideoRenderer? = null
+        var frameBitmap: Bitmap? = null
         var outputDescriptor: android.os.ParcelFileDescriptor? = null
         var muxerStarted = false
         var trackIndex = -1
@@ -67,13 +69,15 @@ object VideoExporter {
                 ?: throw IOException("تعذر إنشاء ملف الفيديو")
             muxer = MediaMuxer(outputDescriptor!!.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
 
+            glRenderer = EglVideoRenderer(inputSurface!!, width, height)
+            frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val frameCanvas = Canvas(frameBitmap!!)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val target = fitRect(bitmap.width, bitmap.height, width, height)
             val canvasSurface = inputSurface
             for (i in 0 until totalFrames) {
-                val canvas: Canvas = canvasSurface.lockCanvas(null)
-                try {
-                    canvas.drawColor(Color.rgb(16, 43, 80))
+                val canvas: Canvas = frameCanvas
+                canvas.drawColor(Color.rgb(16, 43, 80))
                     // Gentle fade-in during the opening second; original slide geometry remains intact.
                     paint.alpha = (255f * min(1f, (i + 1f) / frameRate)).toInt()
                     canvas.drawBitmap(bitmap, null, target, paint)
@@ -107,9 +111,7 @@ object VideoExporter {
                             canvas.restore()
                         }
                     }
-                } finally {
-                    canvasSurface.unlockCanvasAndPost(canvas)
-                }
+                glRenderer!!.render(frameBitmap!!, i * 1_000_000_000L / frameRate)
                 drainEncoder(encoder, bufferInfo, muxer, { index ->
                     trackIndex = index
                     muxerStarted = true
@@ -127,6 +129,8 @@ object VideoExporter {
             if (!muxerStarted || trackIndex < 0) throw IOException("لم ينتج مشفر الفيديو مسارًا صالحًا")
             onProgress(100)
         } finally {
+            try { glRenderer?.release() } catch (_: Exception) {}
+            try { frameBitmap?.recycle() } catch (_: Exception) {}
             try { encoder?.stop() } catch (_: Exception) {}
             try { encoder?.release() } catch (_: Exception) {}
             try { inputSurface?.release() } catch (_: Exception) {}
