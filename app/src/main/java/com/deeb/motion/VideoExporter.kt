@@ -115,16 +115,20 @@ object VideoExporter {
                         val visibleText = if (layer.typewriter) TimelineMath.revealedText(rawText, progress) else rawText
                         if (visibleText.isNotEmpty()) {
                             val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                                color = Color.WHITE
-                                textSize = (height * 0.035f).coerceIn(28f, 76f)
-                                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                                color = layer.textColor
+                                textSize = (layer.textSizeSp * height / 330f).coerceIn(16f, 240f)
+                                typeface = Typeface.create("sans-serif", if (layer.textBold) Typeface.BOLD else Typeface.NORMAL)
                                 setShadowLayer(height * 0.004f, 0f, height * 0.002f, Color.BLACK)
                             }
                             val transform = TimelineMath.transformAt(layer, timeMs)
                             textPaint.alpha = (255f * transform.opacity).toInt().coerceIn(0, 255)
                             val textWidth = (width * 0.90f).toInt().coerceAtLeast(1)
                             val layout = StaticLayout.Builder.obtain(visibleText, 0, visibleText.length, textPaint, textWidth)
-                                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                                .setAlignment(when (layer.textAlignment) {
+                                    LayerTextAlignment.START -> if (layer.rtl) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
+                                    LayerTextAlignment.CENTER -> Layout.Alignment.ALIGN_CENTER
+                                    LayerTextAlignment.END -> if (layer.rtl) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_OPPOSITE
+                                })
                                 .setTextDirection(if (layer.rtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR)
                                 .setIncludePad(false)
                                 .build()
