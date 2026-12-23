@@ -74,7 +74,7 @@ fun DeebMotionApp() {
     val exportExecutor = remember { Executors.newSingleThreadExecutor() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             catch (_: SecurityException) { status = "مزود الملفات لا يدعم حفظ صلاحية الصورة بشكل دائم." }
             imageUri = uri
             previewRunning = false
