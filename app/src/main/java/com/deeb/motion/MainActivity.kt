@@ -74,6 +74,34 @@ fun DeebMotionApp() {
             status = "تم تحميل السلايد. المعاينة تعرض التصميم كاملًا دون قص."
         }
     }
+    val imageLayerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some document providers do not offer persistable permissions.
+            }
+            val index = timelineLayers.count { it.kind == LayerKind.IMAGE } + 1
+            val layerDuration = (duration.toLong() * 1000L - playheadMs).coerceAtLeast(1000L)
+            val imageLayer = TimelineLayer(
+                id = java.util.UUID.randomUUID().toString(),
+                name = "صورة $index",
+                kind = LayerKind.IMAGE,
+                startMs = playheadMs,
+                durationMs = layerDuration,
+                assetUri = uri.toString(),
+                keyframes = listOf(
+                    MotionKeyframe(0L, 0.5f, 0.5f),
+                    MotionKeyframe(layerDuration, 0.5f, 0.5f)
+                )
+            )
+            timelineLayers = timelineLayers + imageLayer
+            status = "تمت إضافة الصورة كطبقة مستقلة."
+        }
+    }
     val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { destination ->
         val source = imageUri
         if (destination != null && source != null && !exporting) {
@@ -153,6 +181,31 @@ fun DeebMotionApp() {
                                 contentScale = ContentScale.Fit
                             )
                             timelineLayers
+                                .filter { it.kind == LayerKind.IMAGE && it.isVisibleAt(playheadMs) }
+                                .forEach { layer ->
+                                    val transform = TimelineMath.transformAt(layer, playheadMs)
+                                    Image(
+                                        painter = rememberAsyncImagePainter(Uri.parse(layer.assetUri)),
+                                        contentDescription = layer.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .width(maxWidth * 0.42f)
+                                            .height(maxHeight * 0.42f)
+                                            .align(Alignment.Center)
+                                            .offset(
+                                                x = maxWidth * (transform.x - 0.5f),
+                                                y = maxHeight * (transform.y - 0.5f)
+                                            )
+                                            .graphicsLayer {
+                                                scaleX = transform.scale
+                                                scaleY = transform.scale
+                                                rotationZ = transform.rotationDegrees
+                                                alpha = transform.opacity
+                                                transformOrigin = TransformOrigin.Center
+                                            }
+                                    )
+                                }
+                            timelineLayers
                                 .filter { it.kind == LayerKind.TEXT && it.isVisibleAt(playheadMs) }
                                 .forEach { layer ->
                                     val progress = TimelineMath.easedProgress(
@@ -200,6 +253,11 @@ fun DeebMotionApp() {
                 Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (imageUri == null) "اختيار سلايد من الهاتف" else "تغيير السلايد")
                 }
+                OutlinedButton(
+                    onClick = { imageLayerPicker.launch(arrayOf("image/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = imageUri != null
+                ) { Text("إضافة صورة كطبقة مستقلة") }
                 SectionTitle("مقاس الفيديو")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("عمودي 9:16", "أفقي 16:9", "مربع 1:1").forEach { option ->
