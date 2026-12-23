@@ -131,6 +131,28 @@ fun DeebMotionApp() {
                                 },
                                 contentScale = ContentScale.Fit
                             )
+                            timelineLayers
+                                .filter { it.kind == LayerKind.TEXT && it.isVisibleAt(playheadMs) }
+                                .forEach { layer ->
+                                    val progress = TimelineMath.easedProgress(
+                                        TimelineMath.progressAt(layer, playheadMs),
+                                        layer.easing
+                                    )
+                                    val visibleText = if (layer.typewriter) {
+                                        TimelineMath.revealedText(layer.text.orEmpty(), progress)
+                                    } else {
+                                        layer.text.orEmpty()
+                                    }
+                                    if (visibleText.isNotEmpty()) {
+                                        Text(
+                                            text = visibleText,
+                                            modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
+                                            color = Color.White,
+                                            fontSize = 23.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                         } else {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("＋", fontSize = 48.sp, color = Gold)
